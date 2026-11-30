@@ -84,6 +84,31 @@ input[type=text]:focus{border-color:var(--cream);box-shadow:0 0 0 3px rgba(242,1
 .rv button.on[data-review=fail]{background:rgba(255,154,154,.16);color:#ff9a9a}
 .rv button:disabled{opacity:.5}
 
+/* votes */
+.votes{margin-top:10px;display:grid;gap:4px;font-size:.8rem;color:var(--mist)}
+.votes:empty{display:none}
+.votes .line{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.votes .k{font-weight:600;white-space:nowrap}
+.votes .k.pass{color:#9fe3a6}.votes .k.fail{color:#ff9a9a}
+.chip{padding:1px 9px;border-radius:99px;background:rgba(255,255,255,.07);color:#eee9f5;overflow-wrap:anywhere}
+
+/* comments */
+.cbox{margin-top:10px}
+button.ctoggle{color:var(--gold);background:transparent;border:1px solid rgba(242,196,138,.26);padding:6px 12px;font-size:.82rem}
+button.ctoggle:hover{background:rgba(242,196,138,.1)}
+.cpanel{margin-top:10px;display:grid;gap:10px}
+.cpanel[hidden]{display:none}
+.clist{display:grid;gap:8px;max-height:320px;overflow-y:auto}
+.cm{padding:8px 12px;border-radius:12px;background:rgba(9,8,16,.6);border:1px solid var(--line)}
+.cm header{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:.76rem;color:var(--mist)}
+.cm header b{color:var(--gold);font-weight:500;font-size:.84rem;overflow-wrap:anywhere}
+.cm p{margin:2px 0 0;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
+button.cdel{margin-left:auto;padding:0 4px;background:transparent;color:#ff9a9a;font-size:.76rem}
+form.cform{display:flex;gap:8px}
+.cform input[type=text]{flex:1;min-width:0}
+.cnote{margin:0;font-size:.82rem;color:var(--mist)}
+.cnote.err{color:#ff9a9a}
+
 /* icon buttons */
 button.ic{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:50%;color:var(--gold);background:rgba(242,196,138,.08);border:1px solid rgba(242,196,138,.26);flex:none;transition:transform .15s,background .2s,border-color .2s}
 button.ic:hover{background:rgba(242,196,138,.18);border-color:rgba(255,224,181,.6)}
@@ -344,42 +369,134 @@ async function init(){
  $("up-card").hidden=!1;loadSongs()
 }
 
-var COLS="id,user_id,owner_name,title,artist,file_url,file_path,size_bytes,created_at",hasReview=!0,
-LABEL={pending:"รอตรวจ",pass:"ผ่าน",fail:"ไม่ผ่าน"};
+var COLS="id,user_id,owner_name,title,artist,file_url,file_path,size_bytes,created_at",hasReview=!0,hasSocial=!0,
+SOCIAL=",song_votes(user_id,voter_name,vote,created_at),song_comments(count)",NEED=3,
+LABEL={pending:"รอตรวจ",pass:"ผ่าน",fail:"ไม่ผ่าน"},
+openC={},drafts={},comments={},cnotes={},sending={};
 
 async function loadSongs(){
- var q=function(c){return client.from("songs").select(c).order("created_at",{ascending:!1}).limit(100)},box=$("list");
- var r=await q(COLS+(hasReview?",review_status":""));
- if(r.error&&hasReview&&/review_status/i.test(r.error.message)){hasReview=!1;r=await q(COLS)}
+ var q=function(){return client.from("songs").select(COLS+(hasReview?",review_status":"")+(hasSocial?SOCIAL:"")).order("created_at",{ascending:!1}).limit(100)},box=$("list");
+ var r=await q();
+ if(r.error&&hasSocial&&/song_votes|song_comments/i.test(r.error.message)){hasSocial=!1;r=await q()}
+ if(r.error&&hasReview&&/review_status/i.test(r.error.message)){hasReview=!1;r=await q()}
  if(r.error){box.innerHTML="";say($("lmsg"),/songs|relation|schema/i.test(r.error.message)?"ยังไม่มีตาราง songs ให้รันไฟล์ thr-songs.sql ใน Supabase ก่อน":"โหลดเพลงไม่สำเร็จ: "+r.error.message,"err");return}
- if(hasReview)say($("lmsg"),"");
- else say($("lmsg"),isStaff()?"ยังไม่มีคอลัมน์ผลตรวจ ให้รันไฟล์ thr-songs-review.sql ใน Supabase เพื่อเปิดปุ่ม ผ่าน/ไม่ผ่าน":"","err");
+ if(hasSocial)say($("lmsg"),"");
+ else say($("lmsg"),isStaff()?"ยังเปิดโหวตและคอมเมนต์ไม่ได้ ให้รันไฟล์ thr-songs-vote-comment.sql ใน Supabase ก่อน":"","err");
  songs=r.data||[];
  if(curId!==null){cur=songs.findIndex(function(s){return s.id===curId});if(cur<0)clearPlayer()}
- renderList(!0)
+ renderList(!0);
+ songs.forEach(function(s){if(openC[s.id])loadComments(s.id)})
+}
+
+/* ---------- votes ---------- */
+function status(s){return LABEL[s.review_status]?s.review_status:"pending"}
+function votesOf(s,v){
+ return(s.song_votes||[]).filter(function(x){return x.vote===v}).sort(function(a,b){return String(a.created_at).localeCompare(String(b.created_at))})
+}
+function myVote(s){var m=(s.song_votes||[]).filter(function(x){return x.user_id===me.id})[0];return m?m.vote:null}
+function votesHtml(s){
+ if(!hasSocial)return"";
+ var line=function(v){
+  var l=votesOf(s,v);
+  if(v==="fail"&&!l.length)return"";
+  return'<div class="line"><span class="k '+v+'">โหวต'+LABEL[v]+" "+l.length+"/"+NEED+'</span>'
+  +(l.length?l.map(function(x){return'<span class="chip">'+esc(x.voter_name||"แอดมิน")+(x.user_id===me.id?" (คุณ)":"")+'</span>'}).join(""):'<span>ยังไม่มีแอดมินโหวต</span>')+'</div>'
+ };
+ return line("pass")+line("fail")
+}
+function rvHtml(s){
+ if(!hasSocial||!isStaff())return"";
+ var m=myVote(s);
+ return'<div class="rv" role="group" aria-label="โหวตผลการตรวจเพลง">'+["pass","fail"].map(function(v){
+  return'<button type="button" data-review="'+v+'" class="'+(m===v?"on":"")+'" aria-pressed="'+(m===v)+'">'+LABEL[v]+" "+votesOf(s,v).length+'</button>'
+ }).join("")+'</div>'
+}
+function cardOf(id){
+ var i=songs.findIndex(function(s){return s.id===id});
+ return i<0?null:$("list").querySelector('.song[data-i="'+i+'"]')
+}
+async function castVote(s,v){
+ var card=cardOf(s.id),id=s.id,r;
+ card.querySelectorAll("[data-review]").forEach(function(b){b.disabled=!0});
+ try{
+  if(myVote(s)===v)r=await client.from("song_votes").delete().eq("song_id",id).eq("user_id",me.id).select("song_id"); // กดซ้ำ = ถอนโหวต
+  else r=await client.from("song_votes").upsert({song_id:id,user_id:me.id,vote:v},{onConflict:"song_id,user_id"}).select("song_id");
+  if(r.error)throw r.error;
+  if(!r.data||!r.data.length)throw new Error("ไม่มีสิทธิ์โหวต");
+  say($("lmsg"),"")
+ }catch(x){say($("lmsg"),"บันทึกโหวตไม่สำเร็จ: "+(x.message||x),"err")}
+ await refreshVotes(id)
+}
+async function refreshVotes(id){
+ var r=await client.from("songs").select("review_status,song_votes(user_id,voter_name,vote,created_at)").eq("id",id).maybeSingle();
+ var s=songs.filter(function(x){return x.id===id})[0],card=cardOf(id);
+ if(!s||!card)return;
+ if(r.error||!r.data)say($("lmsg"),"โหลดผลโหวตล่าสุดไม่สำเร็จ ลองรีเฟรชหน้า","err");
+ else{s.review_status=r.data.review_status;s.song_votes=r.data.song_votes}
+ var st=status(s),b=card.querySelector(".badge");
+ if(b){b.className="badge "+st;b.textContent=LABEL[st]}
+ card.querySelector(".votes").innerHTML=votesHtml(s);
+ card.querySelector(".rvw").innerHTML=rvHtml(s)
+}
+
+/* ---------- comments ---------- */
+function count(s){var c=s.song_comments;return c&&c[0]?c[0].count:0}
+function stamp(d){try{return new Date(d).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}catch(e){return""}}
+function clistHtml(id){
+ var l=comments[id];
+ if(!l)return cnotes[id]?"":'<p class="cnote">กำลังโหลด...</p>';
+ if(!l.length)return'<p class="cnote">ยังไม่มีความคิดเห็น</p>';
+ return l.map(function(c){
+  return'<div class="cm"><header><b>'+esc(c.author_name||"สมาชิก")+'</b><span>'+esc(stamp(c.created_at))+'</span>'
+  +(c.user_id===me.id||isStaff()?'<button type="button" class="cdel" data-cdel="'+esc(c.id)+'">ลบ</button>':"")
+  +'</header><p>'+esc(c.body)+'</p></div>'
+ }).join("")
+}
+function cboxHtml(s){
+ if(!hasSocial)return"";
+ var o=!!openC[s.id];
+ return'<div class="cbox"><button type="button" class="ctoggle" data-ctoggle aria-expanded="'+o+'">ความคิดเห็น (<span class="cn">'+count(s)+'</span>)</button>'
+ +'<div class="cpanel"'+(o?"":" hidden")+'><div class="clist">'+clistHtml(s.id)+'</div>'
+ +'<p class="cnote err" role="alert">'+esc(cnotes[s.id]||"")+'</p>'
+ +'<form class="cform"><input type="text" maxlength="500" placeholder="เขียนความคิดเห็น..." aria-label="เขียนความคิดเห็น" autocomplete="off" value="'+esc(drafts[s.id]||"")+'"><button type="submit"'+(sending[s.id]?" disabled":"")+'>ส่ง</button></form></div></div>'
+}
+function paintComments(id,toEnd){
+ var card=cardOf(id);if(!card||!hasSocial)return;
+ var s=songs[+card.dataset.i],l=card.querySelector(".clist");
+ l.innerHTML=clistHtml(id);
+ if(toEnd)l.scrollTop=l.scrollHeight;
+ card.querySelector(".cn").textContent=count(s);
+ card.querySelector(".cpanel .cnote.err").textContent=cnotes[id]||"";
+ card.querySelector(".cform button").disabled=!!sending[id]
+}
+async function loadComments(id){
+ var r=await client.from("song_comments").select("id,user_id,author_name,body,created_at",{count:"exact"}).eq("song_id",id).order("created_at",{ascending:!1}).limit(200);
+ var s=songs.filter(function(x){return x.id===id})[0];
+ if(!s)return;
+ if(r.error)cnotes[id]="โหลดความคิดเห็นไม่สำเร็จ: "+r.error.message;
+ else{comments[id]=(r.data||[]).reverse();s.song_comments=[{count:r.count==null?comments[id].length:r.count}];cnotes[id]=""}
+ paintComments(id,!0)
 }
 
 function renderList(anim){
  var box=$("list");
  if(!songs.length){box.innerHTML='<p class="empty">ยังไม่มีเพลง เป็นคนแรกที่โพสต์ได้เลย</p>';return}
  box.innerHTML=songs.map(function(s,i){
-  var can=s.user_id===me.id||isStaff(),st=LABEL[s.review_status]?s.review_status:"pending";
+  var can=s.user_id===me.id||isStaff(),st=status(s);
   return'<article class="song'+(anim?"":" still")+'" data-i="'+i+'" style="--d:'+Math.min(i,12)+'"><span class="bump" aria-hidden="true"></span>'
   +'<div class="row"><button class="ic big" type="button" data-play="'+i+'" aria-label="เล่น">'+I("play")+'</button>'
   +'<div class="info"><h3>'+esc(s.title)+(hasReview?'<span class="badge '+st+'">'+LABEL[st]+'</span>':"")+'</h3>'
   +'<div class="meta"><span>'+esc(s.artist||s.owner_name||"ไม่ระบุชื่อ")+'</span>'+(s.artist&&s.owner_name?'<span>โพสต์โดย '+esc(s.owner_name)+'</span>':"")+'<span>'+esc(size(s.size_bytes||0))+'</span><span>'+esc(when(s.created_at))+'</span></div></div>'
   +'<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
-  +'<div class="side">'
-  +(hasReview&&isStaff()?'<div class="rv" role="group" aria-label="ผลการตรวจเพลง">'
-    +'<button type="button" data-review="pass" class="'+(st==="pass"?"on":"")+'" aria-pressed="'+(st==="pass")+'">ผ่าน</button>'
-    +'<button type="button" data-review="fail" class="'+(st==="fail"?"on":"")+'" aria-pressed="'+(st==="fail")+'">ไม่ผ่าน</button></div>':"")
+  +'<div class="side"><div class="rvw">'+rvHtml(s)+'</div>'
   +(can?'<button class="ghost danger" type="button" data-del="'+esc(s.id)+'" data-path="'+esc(s.file_path)+'">ลบ</button>':"")
   +'</div></div>'
   +'<div class="ctl"><button class="ic" type="button" data-act="back" aria-label="ย้อน 10 วินาที">'+I("back")+'</button>'
   +'<input class="seek" type="range" min="0" max="1000" value="0" aria-label="ตำแหน่งเพลง">'
   +'<span class="tm">0:00 / 0:00</span>'
   +'<button class="ic" type="button" data-act="fwd" aria-label="ข้าม 10 วินาที">'+I("fwd")+'</button>'
-  +'<button class="ic sm" type="button" data-act="stop" aria-label="หยุด">'+I("stop")+'</button></div></article>'
+  +'<button class="ic sm" type="button" data-act="stop" aria-label="หยุด">'+I("stop")+'</button></div>'
+  +'<div class="votes">'+votesHtml(s)+'</div>'+cboxHtml(s)+'</article>'
  }).join("");
  syncUI()
 }
@@ -388,14 +505,26 @@ $("list").addEventListener("click",async function(e){
  var p=e.target.closest("[data-play]");if(p){toggle(+p.dataset.play);return}
  var rv=e.target.closest("[data-review]");
  if(rv){
-  if(!isStaff()||!hasReview)return;
-  var s=songs[+rv.closest(".song").dataset.i],v=rv.dataset.review;
-  if(!s)return;
-  if(s.review_status===v)v="pending"; // กดซ้ำ = ยกเลิกกลับเป็นรอตรวจ
-  rv.parentNode.querySelectorAll("button").forEach(function(b){b.disabled=!0});
-  var u=await client.from("songs").update({review_status:v,reviewed_by:me.id,reviewed_at:new Date().toISOString()}).eq("id",s.id).select("id");
-  if(u.error||!u.data||!u.data.length){say($("lmsg"),u.error?"บันทึกผลตรวจไม่สำเร็จ: "+u.error.message:"ไม่มีสิทธิ์ตั้งผลตรวจ","err");renderList();return}
-  s.review_status=v;say($("lmsg"),"");renderList();return
+  if(!isStaff()||!hasSocial)return;
+  var s=songs[+rv.closest(".song").dataset.i];
+  if(s)castVote(s,rv.dataset.review);
+  return
+ }
+ var ct=e.target.closest("[data-ctoggle]");
+ if(ct){
+  var cs=songs[+ct.closest(".song").dataset.i],o=!openC[cs.id];
+  openC[cs.id]=o;ct.setAttribute("aria-expanded",o);ct.nextElementSibling.hidden=!o;
+  if(o)loadComments(cs.id);
+  return
+ }
+ var cd=e.target.closest("[data-cdel]");
+ if(cd){
+  var ds=songs[+cd.closest(".song").dataset.i];
+  if(!confirm("ลบความคิดเห็นนี้ใช่ไหม?"))return;
+  cd.disabled=!0;
+  var dr=await client.from("song_comments").delete().eq("id",cd.dataset.cdel).select("id");
+  if(dr.error||!dr.data||!dr.data.length){cd.disabled=!1;cnotes[ds.id]=dr.error?"ลบไม่สำเร็จ: "+dr.error.message:"ไม่มีสิทธิ์ลบความคิดเห็นนี้";paintComments(ds.id);return}
+  loadComments(ds.id);return
  }
  var a=e.target.closest("[data-act]");if(a){act(a.dataset.act);return}
  var b=e.target.closest("button[data-del]");if(!b||!confirm("ลบเพลงนี้ใช่ไหม? ย้อนกลับไม่ได้"))return;
@@ -403,6 +532,25 @@ $("list").addEventListener("click",async function(e){
  var r=await client.from("songs").delete().eq("id",b.dataset.del).select("id");
  if(r.error||!r.data||!r.data.length){b.disabled=!1;say($("lmsg"),r.error?"ลบไม่สำเร็จ: "+r.error.message:"ไม่มีสิทธิ์ลบเพลงนี้","err");return}
  try{await api("DELETE",b.dataset.path)}catch(e){say($("lmsg"),"ลบแถวแล้ว แต่ลบไฟล์ใน R2 ไม่สำเร็จ: "+e.message,"err")}loadSongs()
+});
+
+$("list").addEventListener("input",function(e){
+ if(e.target.closest(".cform"))drafts[songs[+e.target.closest(".song").dataset.i].id]=e.target.value
+});
+$("list").addEventListener("submit",async function(e){
+ var f=e.target.closest(".cform");if(!f)return;
+ e.preventDefault();
+ var id=songs[+f.closest(".song").dataset.i].id,input=f.querySelector("input"),body=input.value.trim();
+ if(!body||sending[id])return;
+ sending[id]=!0;cnotes[id]="";paintComments(id);
+ var r;
+ try{r=await client.from("song_comments").insert({song_id:id,user_id:me.id,body:body})}catch(x){r={error:x}}
+ sending[id]=!1;
+ if(r.error){cnotes[id]="ส่งความคิดเห็นไม่สำเร็จ: "+(r.error.message||r.error);paintComments(id);return}
+ var card=cardOf(id),now=card&&card.querySelector(".cform input");
+ if(now&&now.value.trim()===body){now.value="";drafts[id]=""}
+ paintComments(id);
+ await loadComments(id)
 });
 
 var fileEl=$("file");
