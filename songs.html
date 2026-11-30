@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>THR - โพสต์เพลง</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap">
+<style>
+:root{--ink:#050509;--gold:#f2c48a;--copper:#c9743a;--cream:#ffe0b5;--mist:#aaa4bc;--line:rgba(242,196,138,.18);box-sizing:border-box}
+*,::after,::before{box-sizing:inherit}
+html,body{min-height:100%;margin:0}
+body{background:radial-gradient(120% 60% at 50% 108%,#3a1e16 0,#1a1224 38%,var(--ink) 75%) fixed;color:#eee9f5;font-family:Inter,"Helvetica Neue",Arial,sans-serif;line-height:1.5}
+.shell{width:min(860px,100%);margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 16px max(42px,env(safe-area-inset-bottom))}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
+h1{margin:0;font-size:clamp(1.9rem,6vw,2.8rem);font-weight:300;line-height:1.1;background:linear-gradient(100deg,#fff,var(--cream) 48%,#d79a6a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top p{margin:8px 0 0;color:var(--mist)}
+a.btn,button{font:inherit;font-weight:500;font-size:.9rem;color:#171018;background:linear-gradient(135deg,var(--gold),var(--copper));border:0;border-radius:10px;padding:10px 14px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.ghost{color:var(--gold)!important;background:rgba(10,8,16,.58)!important;border:1px solid rgba(242,196,138,.34)!important}
+.danger{color:#ffb0b0!important;border-color:rgba(255,154,154,.55)!important}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
+.card{border:1px solid rgba(242,196,138,.22);border-radius:18px;background:linear-gradient(180deg,rgba(31,22,40,.88),rgba(8,7,14,.94));box-shadow:0 20px 60px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);padding:20px;margin-bottom:18px}
+h2{margin:0 0 14px;color:var(--gold);font-size:1.05rem;font-weight:500}
+form{display:grid;gap:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:grid;gap:6px;color:var(--gold);font-size:.84rem}
+input[type=text]{width:100%;font:inherit;color:#eee9f5;background:rgba(9,8,16,.76);border:1px solid rgba(201,116,58,.45);border-radius:10px;padding:11px 12px}
+input[type=text]:focus{border-color:var(--cream)}
+.pick{display:flex;align-items:center;gap:12px;padding:12px;border:1px dashed rgba(242,196,138,.45);border-radius:12px;background:rgba(9,8,16,.5);cursor:pointer}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick:focus-within{outline:2px solid var(--cream);outline-offset:2px}
+.pick span{overflow-wrap:anywhere}.fake{padding:8px 12px;border-radius:10px;font-size:.88rem;white-space:nowrap;flex:none}
+.pick small{color:var(--mist)}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--copper),var(--gold));transition:width .15s linear}
+#msg,#lmsg{min-height:1.4em;margin:0;font-size:.86rem;color:var(--gold)}
+#msg.err,#lmsg.err{color:#ff9a9a}#msg.ok{color:#b6e3b8}
+.song{padding:14px 0;border-top:1px solid var(--line)}
+.song:first-child{border-top:0;padding-top:0}
+.song h3{margin:0;font-size:1rem;font-weight:500;color:#fff;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 10px;color:var(--mist);font-size:.8rem}
+.song audio{width:100%;height:40px}
+.song .row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.empty{color:var(--mist);margin:0}
+@media(max-width:560px){.two{grid-template-columns:1fr}.top{flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <div class="top">
+    <div><h1>โพสต์เพลง</h1><p>อัปโหลดไฟล์ MP3 หรือ WAV ให้สมาชิกคนอื่นฟัง</p></div>
+    <a class="btn ghost" href="index.html">หน้าหลัก</a>
+  </div>
+
+  <section class="card" id="up-card" hidden>
+    <h2>อัปโหลดเพลงใหม่</h2>
+    <form id="form" novalidate>
+      <div class="two">
+        <label>ชื่อเพลง<input id="title" type="text" maxlength="120" required></label>
+        <label>ศิลปิน / ชื่อผู้ทำ (ไม่บังคับ)<input id="artist" type="text" maxlength="80"></label>
+      </div>
+      <label class="pick" for="file"><input id="file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav"><span class="ghost fake">เลือกไฟล์</span><span id="fname">ยังไม่ได้เลือกไฟล์ <small>(.mp3 / .wav ไม่เกิน 100 MB)</small></span></label>
+      <div class="bar" id="bar" hidden><i id="bar-i"></i></div>
+      <p id="msg" aria-live="polite"></p>
+      <div><button id="send" type="submit">โพสต์เพลง</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>เพลงทั้งหมด</h2>
+    <div id="list"><p class="empty">กำลังโหลด...</p></div>
+    <p id="lmsg" aria-live="polite"></p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+"use strict";
+var SB_URL="https://gxurnxlbtmdymrdfrhcv.supabase.co",SB_KEY="sb_publishable_QKnPZU1huLddOAYWOP4KPA_29Sv7C7G",
+WORKER_URL="https://thr-songs-api.djrapeephat.workers.dev",MAX=100*1024*1024,MIME={mp3:"audio/mpeg",wav:"audio/wav"},
+client=window.supabase.createClient(SB_URL,SB_KEY),me=null,role="member",myName="",
+$=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function say(el,t,c){el.textContent=t||"";el.className=c||""}
+function size(n){return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"}
+function when(d){try{return new Date(d).toLocaleDateString("th-TH",{dateStyle:"medium"})}catch(e){return""}}
+function isStaff(){return role==="admin"||role==="deputy_admin"}
+
+async function init(){
+ var s=await client.auth.getSession();me=s.data&&s.data.session?s.data.session.user:null;
+ if(!me){say($("lmsg"),"ต้องเข้าสู่ระบบก่อน กำลังพาไปหน้าหลัก...","err");setTimeout(function(){location.replace("index.html")},1200);return}
+ var r=await client.from("members").select("name,role,status").eq("user_id",me.id).maybeSingle();
+ if(r.error||!r.data||r.data.status!=="approved"){location.replace("index.html");return}
+ role=r.data.role||"member";myName=r.data.name||"";
+ $("up-card").hidden=!1;loadSongs()
+}
+
+async function loadSongs(){
+ var r=await client.from("songs").select("id,user_id,owner_name,title,artist,file_url,file_path,size_bytes,created_at").order("created_at",{ascending:!1}).limit(100),box=$("list");
+ if(r.error){box.innerHTML="";say($("lmsg"),/songs|relation|schema/i.test(r.error.message)?"ยังไม่มีตาราง songs ให้รันไฟล์ thr-songs.sql ใน Supabase ก่อน":"โหลดเพลงไม่สำเร็จ: "+r.error.message,"err");return}
+ say($("lmsg"),"");
+ if(!r.data.length){box.innerHTML='<p class="empty">ยังไม่มีเพลง เป็นคนแรกที่โพสต์ได้เลย</p>';return}
+ box.innerHTML=r.data.map(function(s){
+  var can=s.user_id===me.id||isStaff();
+  return'<article class="song"><div class="row"><h3>'+esc(s.title)+'</h3>'+(can?'<button class="ghost danger" type="button" data-del="'+esc(s.id)+'" data-path="'+esc(s.file_path)+'">ลบ</button>':"")+'</div>'
+  +'<div class="meta"><span>'+esc(s.artist||s.owner_name||"ไม่ระบุชื่อ")+'</span>'+(s.artist&&s.owner_name?'<span>โพสต์โดย '+esc(s.owner_name)+'</span>':"")+'<span>'+esc(size(s.size_bytes||0))+'</span><span>'+esc(when(s.created_at))+'</span></div>'
+  +'<audio controls preload="none" src="'+esc(s.file_url)+'"></audio></article>'
+ }).join("")
+}
+
+$("list").addEventListener("click",async function(e){
+ var b=e.target.closest("button[data-del]");if(!b||!confirm("ลบเพลงนี้ใช่ไหม? ย้อนกลับไม่ได้"))return;
+ b.disabled=!0;
+ var r=await client.from("songs").delete().eq("id",b.dataset.del).select("id");
+ if(r.error||!r.data||!r.data.length){b.disabled=!1;say($("lmsg"),r.error?"ลบไม่สำเร็จ: "+r.error.message:"ไม่มีสิทธิ์ลบเพลงนี้","err");return}
+ try{await api("DELETE",b.dataset.path)}catch(e){say($("lmsg"),"ลบแถวแล้ว แต่ลบไฟล์ใน R2 ไม่สำเร็จ: "+e.message,"err")}loadSongs()
+});
+
+var fileEl=$("file");
+fileEl.addEventListener("change",function(){var f=fileEl.files[0];$("fname").innerHTML=f?esc(f.name)+" <small>("+esc(size(f.size))+")</small>":"ยังไม่ได้เลือกไฟล์ <small>(.mp3 / .wav ไม่เกิน 100 MB)</small>"});
+
+function api(method,path,file,mime){
+ return client.auth.getSession().then(function(s){
+  return new Promise(function(ok,fail){
+   var x=new XMLHttpRequest();
+   x.open(method,WORKER_URL.replace(/\/$/,"")+"/"+path);
+   x.setRequestHeader("Authorization","Bearer "+s.data.session.access_token);
+   if(mime)x.setRequestHeader("Content-Type",mime);
+   if(file)x.upload.onprogress=function(p){if(p.lengthComputable)$("bar-i").style.width=Math.round(p.loaded/p.total*100)+"%"};
+   x.onload=function(){var j={};try{j=JSON.parse(x.responseText)}catch(e){}if(x.status>=200&&x.status<300)ok(j);else fail(new Error(j.error||"HTTP "+x.status))};
+   x.onerror=function(){fail(new Error("เชื่อมต่อ Worker ไม่ได้ (ตรวจ WORKER_URL)"))};
+   x.send(file||null)
+  })
+ })
+}
+
+$("form").addEventListener("submit",async function(e){
+ e.preventDefault();
+ var title=$("title").value.trim(),artist=$("artist").value.trim(),f=fileEl.files[0],msg=$("msg"),btn=$("send");
+ if(!title)return say(msg,"กรอกชื่อเพลง","err");
+ if(!f)return say(msg,"เลือกไฟล์เพลงก่อน","err");
+ var ext=(f.name.split(".").pop()||"").toLowerCase();
+ if(!MIME[ext])return say(msg,"รองรับเฉพาะไฟล์ .mp3 และ .wav","err");
+ if(f.size<=0||f.size>MAX)return say(msg,"ไฟล์ต้องไม่เกิน 100 MB (ไฟล์นี้ "+size(f.size)+") ถ้าเป็น WAV ลองแปลงเป็น MP3 ก่อน","err");
+ var path=me.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+ btn.disabled=!0;$("bar").hidden=!1;$("bar-i").style.width="0";say(msg,"กำลังอัปโหลด...");
+ try{
+  var up=await api("PUT",path,f,MIME[ext]),url=up.url;
+  var r=await client.from("songs").insert({user_id:me.id,owner_name:myName,title:title,artist:artist||null,file_path:path,file_url:url,size_bytes:f.size});
+  if(r.error){try{await api("DELETE",path)}catch(e){}throw r.error}
+  say(msg,"โพสต์เพลงเรียบร้อยแล้ว","ok");$("form").reset();fileEl.dispatchEvent(new Event("change"));loadSongs()
+ }catch(x){say(msg,"โพสต์ไม่สำเร็จ: "+(x.message||x),"err")}
+ btn.disabled=!1;setTimeout(function(){$("bar").hidden=!0},600)
+});
+
+init();
+})();
+</script>
+</body>
+</html>
