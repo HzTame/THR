@@ -370,14 +370,14 @@ async function init(){
 }
 
 var COLS="id,user_id,owner_name,title,artist,file_url,file_path,size_bytes,created_at",hasReview=!0,hasSocial=!0,
-SOCIAL=",song_votes(user_id,voter_name,vote,created_at),song_comments(count)",NEED=3,
+SOCIAL=",staff_post,song_votes(user_id,voter_name,vote,created_at),song_comments(count)",
 LABEL={pending:"รอตรวจ",pass:"ผ่าน",fail:"ไม่ผ่าน"},
 openC={},drafts={},comments={},cnotes={},sending={};
 
 async function loadSongs(){
  var q=function(){return client.from("songs").select(COLS+(hasReview?",review_status":"")+(hasSocial?SOCIAL:"")).order("created_at",{ascending:!1}).limit(100)},box=$("list");
  var r=await q();
- if(r.error&&hasSocial&&/song_votes|song_comments/i.test(r.error.message)){hasSocial=!1;r=await q()}
+ if(r.error&&hasSocial&&/song_votes|song_comments|staff_post/i.test(r.error.message)){hasSocial=!1;r=await q()}
  if(r.error&&hasReview&&/review_status/i.test(r.error.message)){hasReview=!1;r=await q()}
  if(r.error){box.innerHTML="";say($("lmsg"),/songs|relation|schema/i.test(r.error.message)?"ยังไม่มีตาราง songs ให้รันไฟล์ thr-songs.sql ใน Supabase ก่อน":"โหลดเพลงไม่สำเร็จ: "+r.error.message,"err");return}
  if(hasSocial)say($("lmsg"),"");
@@ -394,18 +394,20 @@ function votesOf(s,v){
  return(s.song_votes||[]).filter(function(x){return x.vote===v}).sort(function(a,b){return String(a.created_at).localeCompare(String(b.created_at))})
 }
 function myVote(s){var m=(s.song_votes||[]).filter(function(x){return x.user_id===me.id})[0];return m?m.vote:null}
+function need(s){return s.staff_post?5:3} // เพลงแอดมินโพสต์ 5 เสียง, เพลงสมาชิก 3 เสียง
+function canVote(s){return hasSocial&&(isStaff()||!!s.staff_post)}
 function votesHtml(s){
  if(!hasSocial)return"";
  var line=function(v){
   var l=votesOf(s,v);
   if(v==="fail"&&!l.length)return"";
-  return'<div class="line"><span class="k '+v+'">โหวต'+LABEL[v]+" "+l.length+"/"+NEED+'</span>'
-  +(l.length?l.map(function(x){return'<span class="chip">'+esc(x.voter_name||"แอดมิน")+(x.user_id===me.id?" (คุณ)":"")+'</span>'}).join(""):'<span>ยังไม่มีแอดมินโหวต</span>')+'</div>'
+  return'<div class="line"><span class="k '+v+'">โหวต'+LABEL[v]+" "+l.length+"/"+need(s)+'</span>'
+  +(l.length?l.map(function(x){return'<span class="chip">'+esc(x.voter_name||"สมาชิก")+(x.user_id===me.id?" (คุณ)":"")+'</span>'}).join(""):'<span>'+(s.staff_post?"ยังไม่มีใครโหวต":"ยังไม่มีแอดมินโหวต")+'</span>')+'</div>'
  };
- return line("pass")+line("fail")
+ return'<div>'+(s.staff_post?"เพลงจากแอดมิน · สมาชิกทุกคนโหวตได้":"แอดมินเป็นผู้โหวต")+" · ครบ "+need(s)+' เสียง</div>'+line("pass")+line("fail")
 }
 function rvHtml(s){
- if(!hasSocial||!isStaff())return"";
+ if(!canVote(s))return"";
  var m=myVote(s);
  return'<div class="rv" role="group" aria-label="โหวตผลการตรวจเพลง">'+["pass","fail"].map(function(v){
   return'<button type="button" data-review="'+v+'" class="'+(m===v?"on":"")+'" aria-pressed="'+(m===v)+'">'+LABEL[v]+" "+votesOf(s,v).length+'</button>'
@@ -505,9 +507,8 @@ $("list").addEventListener("click",async function(e){
  var p=e.target.closest("[data-play]");if(p){toggle(+p.dataset.play);return}
  var rv=e.target.closest("[data-review]");
  if(rv){
-  if(!isStaff()||!hasSocial)return;
   var s=songs[+rv.closest(".song").dataset.i];
-  if(s)castVote(s,rv.dataset.review);
+  if(s&&canVote(s))castVote(s,rv.dataset.review);
   return
  }
  var ct=e.target.closest("[data-ctoggle]");
