@@ -396,7 +396,7 @@ function votesOf(s,v){
 function myVote(s){var m=(s.song_votes||[]).filter(function(x){return x.user_id===me.id})[0];return m?m.vote:null}
 function need(s){return s.staff_post?5:3} // เพลงแอดมินโพสต์ 5 เสียง, เพลงสมาชิก 3 เสียง
 function isMine(s){return s.user_id===me.id}
-function canVote(s){return hasSocial&&!isMine(s)&&(isStaff()||!!s.staff_post)} // โหวตเพลงที่ตัวเองโพสต์ไม่ได้
+function canVote(s){return hasSocial&&!isMine(s)&&(s.staff_post?!isStaff():isStaff())} // เพลงแอดมิน: สมาชิกโหวต, เพลงสมาชิก: แอดมินโหวต, ห้ามโหวตของตัวเอง
 function votesHtml(s){
  if(!hasSocial)return"";
  var line=function(v){
@@ -405,7 +405,7 @@ function votesHtml(s){
   return'<div class="line"><span class="k '+v+'">โหวต'+LABEL[v]+" "+l.length+"/"+need(s)+'</span>'
   +(l.length?l.map(function(x){return'<span class="chip">'+esc(x.voter_name||"สมาชิก")+(x.user_id===me.id?" (คุณ)":"")+'</span>'}).join(""):'<span>'+(s.staff_post?"ยังไม่มีใครโหวต":"ยังไม่มีแอดมินโหวต")+'</span>')+'</div>'
  };
- return'<div>'+(s.staff_post?"เพลงจากแอดมิน · สมาชิกทุกคนโหวตได้":"แอดมินเป็นผู้โหวต")+" · ครบ "+need(s)+' เสียง'+(isMine(s)?" · เพลงของคุณ โหวตเองไม่ได้":"")+'</div>'+line("pass")+line("fail")
+ return'<div>'+(s.staff_post?"เพลงจากแอดมิน · สมาชิกเป็นผู้โหวต":"แอดมินเป็นผู้โหวต")+" · ครบ "+need(s)+' เสียง'+(isMine(s)?" · เพลงของคุณ โหวตเองไม่ได้":s.staff_post&&isStaff()?" · แอดมินตรวจให้กันไม่ได้":"")+'</div>'+line("pass")+line("fail")
 }
 function rvHtml(s){
  if(!canVote(s))return"";
