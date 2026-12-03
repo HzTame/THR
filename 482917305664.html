@@ -1,6 +1,38 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+<meta name="robots" content="noai, noimageai">
+<meta name="googlebot" content="noai, noimageai">
+<meta name="ai-crawler" content="disallow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>
+/* PROTECT-START: deterrent only (ป้องกันเบื้องต้น ไม่ใช่การรักษาความปลอดภัยจริง) */
+(function(){
+  function editable(t){return t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)}
+  // 1) ปิดคลิกขวา (ยกเว้นช่องกรอกข้อมูล)
+  document.addEventListener("contextmenu",function(e){if(!editable(e.target))e.preventDefault()});
+  // 2) ปิดคีย์ลัดดูโค้ด: F12, Ctrl+U, Ctrl+S, Ctrl+Shift+I/J/C, Cmd+Opt+I/J/C/U
+  document.addEventListener("keydown",function(e){
+    var k=(e.key||"").toLowerCase(),c=e.ctrlKey||e.metaKey;
+    if(e.key==="F12"||
+       (c&&e.shiftKey&&"ijcks".indexOf(k)>-1&&k.length===1)||
+       (c&&(k==="u"||k==="s"))||
+       (e.metaKey&&e.altKey&&"ijcu".indexOf(k)>-1&&k.length===1)){
+      e.preventDefault();e.stopPropagation();return false;
+    }
+  },true);
+  // 3) กันลากรูป/ลิงก์ออกไปบันทึก
+  document.addEventListener("dragstart",function(e){if(e.target&&e.target.tagName==="IMG")e.preventDefault()});
+  // 4) ไม่ให้ถูกฝังใน iframe ของเว็บอื่น (กันโคลน/ฝังหน้า)
+  try{if(window.top!==window.self)window.top.location=window.self.location}catch(x){document.documentElement.style.display="none"}
+  // 5) ซ่อนข้อความใน console เพื่อไม่ให้ log ข้อมูลหลุด
+  try{var n=function(){};["log","info","debug","table","dir"].forEach(function(m){console[m]=n})}catch(x){}
+  // 6) ข้อความเตือนเมื่อเปิด DevTools
+  try{console.warn("%cหยุด!","color:red;font-size:40px;font-weight:bold")}catch(x){}
+})();
+/* PROTECT-END */
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>THR | SKU</title>
