@@ -462,7 +462,7 @@ btn.addEventListener("click",function(e){
 (function(){
   var test=/[?&]ny=test\b/.test(location.search);
   var target=test?Date.now()+10000:Date.parse("2027-01-01T00:00:00+07:00");
-  var end=target+86400000; /* แสดงคำอวยพรถึงสิ้นวันที่ 1 ม.ค. */
+  var end=target+2*86400000; /* พลุและคำอวยพรถึงสิ้นวันที่ 2 ม.ค. */
   if(Date.now()>=end)return;
   var box=document.createElement("div");box.id="thr-ny";
   box.innerHTML='<small></small><b></b><button type="button" aria-label="ปิด">×</button>';
@@ -479,7 +479,7 @@ btn.addEventListener("click",function(e){
       done=true;clearInterval(timer);
       label.textContent="Happy New Year 2027";
       big.textContent="🎆 สวัสดีปีใหม่ 2570 🎆";
-      fireworks(120000);
+      fireworks(end-Date.now());
     }
   }
   function fireworks(ms){
